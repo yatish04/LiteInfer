@@ -6,3 +6,4 @@ MODULE.bazel.lock
 # Build / model artifacts
 /checkpoints/
 *.bin
+a.out

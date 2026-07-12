@@ -1,0 +1,18 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# CPU reference implementations (the correctness oracle). Link this into tests
+# to diff CUDA kernels against a known-good result.
+cc_library(
+    name = "utils",
+    srcs = ["utils.c"],
+    hdrs = ["utils.h"],
+)
+
+# Optional standalone driver: `bazel run //refs:utils_demo`.
+cc_binary(
+    name = "utils_demo",
+    srcs = ["utils_demo.c"],
+    deps = [":utils"],
+)

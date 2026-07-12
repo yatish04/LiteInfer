@@ -9,6 +9,15 @@ bazel_dep(name = "rules_cc", version = "0.2.14")
 bazel_dep(name = "rules_cuda", version = "0.3.0")
 bazel_dep(name = "googletest", version = "1.15.2", dev_dependency = True)
 
+# Generates compile_commands.json so editors (clangd) resolve Bazel deps.
+# Refresh with: bazel run //:refresh_compile_commands
+bazel_dep(name = "hedron_compile_commands", dev_dependency = True)
+git_override(
+    module_name = "hedron_compile_commands",
+    remote = "https://github.com/hedronvision/bazel-compile-commands-extractor.git",
+    commit = "abb61a688167623088f8768cc9264798df6a9d10",
+)
+
 # Detect the local CUDA Toolkit (nvcc, headers, libs) from the environment.
 cuda = use_extension("@rules_cuda//cuda:extensions.bzl", "toolchain")
 cuda.toolkit(

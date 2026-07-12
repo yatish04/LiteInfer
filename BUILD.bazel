@@ -1,3 +1,5 @@
+load("@hedron_compile_commands//:refresh_compile_commands.bzl", "refresh_compile_commands")
+
 # Root package. The real targets live under //src and //tests.
 # Convenience alias so you can run `bazel run //:liteinfer`.
 
@@ -5,4 +7,14 @@ alias(
     name = "liteinfer",
     actual = "//src:liteinfer",
     visibility = ["//visibility:public"],
+)
+
+# Regenerates compile_commands.json for clangd. Run after changing BUILD deps:
+#   bazel run //:refresh_compile_commands
+refresh_compile_commands(
+    name = "refresh_compile_commands",
+    targets = {
+        "//refs:utils": "",
+        "//tests:matmul_test": "",
+    },
 )
