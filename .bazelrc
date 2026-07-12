@@ -1,0 +1,17 @@
+# Bzlmod is the source of truth for external dependencies.
+common --enable_bzlmod
+
+# C++17 to match the project's compiler requirement.
+build --cxxopt=-std=c++17
+build --host_cxxopt=-std=c++17
+
+# Build CUDA device code for a couple of common architectures by default.
+# Override on the command line, e.g. `--@rules_cuda//cuda:archs=compute_90:sm_90`.
+build --@rules_cuda//cuda:archs=compute_75:sm_75,compute_86:sm_86
+
+# Quality-of-life.
+build --show_timestamps
+test --test_output=errors
+
+# Keep user-specific tweaks out of version control.
+try-import %workspace%/user.bazelrc

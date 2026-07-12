@@ -1,0 +1,22 @@
+load("@rules_cuda//cuda:defs.bzl", "cuda_binary", "cuda_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Shared, header-only foundation: tensor type + CUDA launch/error helpers.
+cuda_library(
+    name = "core",
+    hdrs = [
+        "cuda_utils.cuh",
+        "tensor.h",
+    ],
+)
+
+# The liteinfer CLI (train / generate). Wires the op + layer libraries together.
+cuda_binary(
+    name = "liteinfer",
+    srcs = ["main.cu"],
+    deps = [
+        ":core",
+        "//src/ops",
+    ],
+)

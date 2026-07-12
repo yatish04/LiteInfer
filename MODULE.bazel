@@ -1,0 +1,24 @@
+"""LiteInfer: a lightweight, from-scratch GPT-2 train + serve engine in C++/CUDA."""
+
+module(
+    name = "liteinfer",
+    version = "0.0.1",
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.14")
+bazel_dep(name = "rules_cuda", version = "0.3.0")
+bazel_dep(name = "googletest", version = "1.15.2", dev_dependency = True)
+
+# Detect the local CUDA Toolkit (nvcc, headers, libs) from the environment.
+cuda = use_extension("@rules_cuda//cuda:extensions.bzl", "toolchain")
+cuda.toolkit(
+    name = "cuda",
+    toolkit_path = "",  # empty => auto-detect via CUDA_PATH / PATH
+)
+use_repo(cuda, "cuda")
+
+register_toolchains(
+    "@cuda//toolchain:nvcc-local-toolchain",
+    "@cuda//toolchain/clang:clang-local-toolchain",
+    "@cuda//toolchain/disabled:disabled-local-toolchain",
+)

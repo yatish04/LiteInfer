@@ -1,0 +1,11 @@
+load("@rules_cuda//cuda:defs.bzl", "cuda_test")
+
+cuda_test(
+    name = "elementwise_test",
+    srcs = ["elementwise_test.cu"],
+    deps = [
+        "//src:core",
+        "//src/ops",
+        "@googletest//:gtest_main",
+    ],
+)

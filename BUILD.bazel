@@ -1,0 +1,8 @@
+# Root package. The real targets live under //src and //tests.
+# Convenience alias so you can run `bazel run //:liteinfer`.
+
+alias(
+    name = "liteinfer",
+    actual = "//src:liteinfer",
+    visibility = ["//visibility:public"],
+)
