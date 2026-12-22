@@ -20,3 +20,14 @@ cc_test(
         "@googletest//:gtest_main",
     ],
 )
+
+# CPU-only: RL reference math (log-probs, advantages, PPO/KL losses with
+# finite-difference gradient checks) and a GRPO bandit that must converge.
+cc_test(
+    name = "rl_test",
+    srcs = ["rl_test.cc"],
+    deps = [
+        "//refs:rl",
+        "@googletest//:gtest_main",
+    ],
+)
