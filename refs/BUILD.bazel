@@ -16,3 +16,20 @@ cc_binary(
     srcs = ["utils_demo.c"],
     deps = [":utils"],
 )
+
+# RL post-training references (REINFORCE / GRPO / PPO-clip, KL penalty, toy
+# bandit). Oracle for the future CUDA kernels in src/rl.
+cc_library(
+    name = "rl",
+    srcs = ["rl.c"],
+    hdrs = ["rl.h"],
+    linkopts = ["-lm"],
+)
+
+# GRPO on a 4-armed bandit, printing the policy as it learns:
+# `bazel run //refs:rl_demo`.
+cc_binary(
+    name = "rl_demo",
+    srcs = ["rl_demo.c"],
+    deps = [":rl"],
+)

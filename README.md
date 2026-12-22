@@ -121,6 +121,7 @@ The compute layer is a small set of hand-written CUDA kernels, each with a NumPy
 | `layers/` | linear (fwd/bwd), multi-head attention, the full block |
 | `train/` | cross-entropy loss, SGD, AdamW |
 | `serve/` | greedy / temperature / top-k / top-p sampling, KV cache |
+| `rl/` | rollouts with per-token logprobs, rewards, GRPO/PPO advantages, clipped policy loss + KL |
 
 ```
 liteinfer/
@@ -130,7 +131,8 @@ liteinfer/
 │   ├── ops/               # matmul, elementwise, reduce
 │   ├── layers/            # linear, attention, block
 │   ├── train/             # loss, optim
-│   └── serve/             # sampler, kv_cache
+│   ├── serve/             # sampler, kv_cache
+│   └── rl/                # rollout, reward, advantage, policy loss
 ├── refs/                  # NumPy/PyTorch references (the correctness oracle)
 └── tests/                 # fixed-input cases + expected outputs
 ```
@@ -158,6 +160,16 @@ LiteInfer is built in stages. Each lands as a working, tested capability.
 - [ ] Learning-rate schedules, gradient clipping, checkpointing
 - [ ] Batched inference, INT8 quantization, HTTP serving endpoint
 - [ ] From-scratch byte-level BPE tokenizer
+
+**RL post-training** *(where train and serve meet: the same model generates, is scored, and is updated, with no weight sync)*
+- [x] CPU references: log-probs + backward, REINFORCE / GRPO advantages, PPO-clip loss, k3 KL penalty, GRPO on a toy bandit (`refs/rl.h`)
+- [ ] Rollout path: batched sampling that returns per-token logprobs and a response mask
+- [ ] CUDA kernels: log-softmax + gather (fwd/bwd), masked PPO-clip + KL loss
+- [ ] Checkable rewards on synthetic tasks (addition, reversal, sorting); briefly pretrain, then RL
+- [ ] GRPO end-to-end on the GPU with a frozen reference model
+- [ ] PPO with a value head + GAE
+- [ ] Reward model (GPT-2 with a scalar head) and DPO from preference pairs
+- [ ] Split rollout and training across GPUs
 
 **Advanced horizon** *(where the from-scratch foundation pays off)*
 - [ ] Modern attention variants — grouped-query attention, rotary embeddings (RoPE), ALiBi
