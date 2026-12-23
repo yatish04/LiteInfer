@@ -51,6 +51,33 @@ LiteInfer isn't trying to replace the big frameworks. It's building the thing th
 
 ---
 
+## Learning goals
+
+LiteInfer is a personal learning project. The point is to understand what happens underneath an LLM (how a matmul uses the GPU, how gradients flow back through a transformer, what a KV cache holds, how RL post-training turns generated text into a better policy), not to compete with production engines. Every piece is built the same way:
+
+1. **Write a plain C reference.** Small and obvious, with no tricks, so it can be checked by hand. References live in `refs/`.
+2. **Test it.** Use known values, edge cases, and finite-difference checks for every gradient. A reference has to be trustworthy before anything is compared against it.
+3. **Write the CUDA version** and test it against the reference on small, seeded inputs.
+4. **Only then make it faster.** Keep the slow version, measure both, and write down *why* the fast one is faster in [`Implementation.md`](Implementation.md), for example with a roofline estimate or a profiler run.
+
+### What exists today
+
+| Area | What's there |
+|---|---|
+| CPU references | Matrix multiply (`refs/utils.h`); RL math (`refs/rl.h`): log-probs and their backward pass, REINFORCE and GRPO advantages, PPO-clip loss, KL penalty, and GRPO on a toy bandit |
+| Tests | `tests/matmul_test.cc`, `tests/rl_test.cc` (19 tests, including finite-difference gradient checks), `tests/elementwise_test.cu` |
+| CUDA | `CUDA_CHECK`, a launch helper, a minimal tensor type, and one elementwise add kernel (not yet built on a GPU) |
+| Build and GPU access | Bazel; one-command GPU runs on Modal; a Colab notebook with a fast edit-and-rerun loop (see [Running on a GPU](#running-on-a-gpu)) |
+
+Not built yet: the transformer block, training, generation, and the `liteinfer` CLI, so the Quickstart below shows where the project is headed. What runs today, on any machine:
+
+```bash
+bazel test //tests:matmul_test //tests:rl_test   # reference tests
+bazel run //refs:rl_demo                         # watch GRPO learn a 4-armed bandit
+```
+
+---
+
 ## Quickstart
 
 ```bash
@@ -253,6 +280,10 @@ Contributions are welcome — new kernels, fused paths, precision modes, or refe
 - [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/) — reference by section as needed.
 - *nanoGPT* for the clean PyTorch mental model of GPT-2; *llm.c* for a from-scratch C/CUDA training reference.
 - "Attention Is All You Need" and the GPT-2 paper for the architecture.
+- [Making Deep Learning Go Brrrr From First Principles](https://horace.io/brrr_intro.html): compute-bound vs. memory-bound, the lens for every "why is this faster" note.
+- [Proximal Policy Optimization](https://arxiv.org/abs/1707.06347) and [DeepSeekMath](https://arxiv.org/abs/2402.03300) (which introduced GRPO): the RL objectives in `refs/rl.h`.
+- [Approximating KL Divergence](http://joschu.net/blog/kl-approx.html): where the k3 KL estimator comes from.
+- [LoRA](https://arxiv.org/abs/2106.09685), [LoRA Without Regret](https://thinkingmachines.ai/blog/lora/), and [The dynamics of Multi-LoRA RL Inference at Scale](https://labs.baseten.co/081): LoRA, and how it's served for many RL runs at once.
 
 ## License
 
