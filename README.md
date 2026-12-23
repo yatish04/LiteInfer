@@ -79,6 +79,29 @@ Prerequisites: an NVIDIA GPU + CUDA Toolkit (`nvcc`, `nvidia-smi`), a C++17 comp
 
 ---
 
+## Running on a GPU
+
+The CUDA code needs an NVIDIA GPU. The CPU references and their tests build anywhere, macOS included: `bazel test //tests:matmul_test //tests:rl_test`.
+
+**One command, on Modal (billed per second):**
+
+```bash
+uv tool install modal && modal setup          # once: installs the CLI, signs in via the browser
+modal run scripts/modal_ci.py                 # all tests + demos on a T4
+modal run scripts/modal_ci.py --gpu L4        # pick another GPU
+modal run scripts/modal_ci.py --bazel "test //tests:rl_test"
+```
+
+It uploads your working copy as it is (no commit or push needed), builds with Bazel on the GPU machine, streams the output, and exits non-zero if anything fails. Bazel's caches persist between runs in a Modal Volume.
+
+**Free, by hand, on Google Colab:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yatish04/LiteInfer/blob/main/notebooks/colab.ipynb) then *Runtime → Run all*. To iterate, edit locally and run `scripts/colab_sync.sh`: it pushes your working copy, uncommitted changes included, to a `colab-wip` branch without touching your own branch. Then re-run the notebook's *Get the code* and *Iterate* cells. Bazel stays warm for the whole session, so rebuilds take seconds. *Iterate* can also run a test under `compute-sanitizer` to catch memory errors in kernels.
+
+**Any Linux machine with a GPU:** `scripts/gpu_setup.sh && bazel test //tests/...`
+
+All three use `scripts/gpu_setup.sh`, which installs Bazel, finds the CUDA Toolkit, and builds device code for the GPU it finds.
+
+---
+
 ## How it works
 
 LiteInfer implements the GPT-2 architecture directly. A model is an embedding step, a stack of identical **transformer blocks**, a final normalization, and a projection to vocabulary logits. The block is the heart of the system, and LiteInfer builds it from first principles.
