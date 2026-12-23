@@ -2,86 +2,79 @@
 
 # ⚡ LiteInfer
 
-**Train and serve GPT-2 from a single, hackable CUDA codebase.**
+**Learning how LLMs train, generate, and improve with RL by building GPT-2 from scratch in C++/CUDA.**
 
-*One repo. No heavy framework dependencies. Kernels you can actually read.*
+*Every kernel hand-written, every kernel checked against a plain reference, every step written down.*
 
-`training` · `inference` · `pure C++/CUDA` · `FP32 → FP16` · `KV cache`
+`training` · `inference` · `RL post-training` · `C++/CUDA` · `learning project`
 
 </div>
 
 ---
 
-LiteInfer is a lightweight GPT-2 engine that does the whole loop — **tokenize, train, and generate** — in one compact CUDA repository you can read end to end in an afternoon. No autograd megaframework, no ten-layer abstraction stack between you and the GPU. Every matmul, every softmax, every gradient is a kernel in this repo that you can open, understand, and change.
+LiteInfer is a personal learning project. The aim is to understand, from first principles, what happens underneath an LLM: how a matmul uses the GPU, how attention and LayerNorm are computed, how gradients flow back through a transformer, what a KV cache holds, and how RL post-training (GRPO, PPO) turns generated text into a better policy.
 
-Most stacks make you choose: a giant training framework *or* a separate inference runtime, glued together with format converters. LiteInfer keeps both sides in the same small codebase with the same tensors and the same kernels, so a model you train is a model you serve — no export step, no second toolchain.
+The aim is not speed or features. Wherever a library would hide the interesting part, LiteInfer writes it out by hand, as small, readable code with a reference implementation beside it. The plan is to grow from one transformer block into a full train → generate → RL loop, one tested concept at a time.
 
-Everything is **built from scratch on purpose.** Not to reinvent — but because a foundation you wrote yourself is a foundation you can extend anywhere. Advanced techniques like fused attention, mixture-of-experts, rotary embeddings, quantization, or parameter-efficient fine-tuning aren't bolt-ons fighting a framework's abstractions here; they're direct edits to code you already own. LiteInfer starts deliberately minimal — one transformer block — and is structured so each of those becomes a natural next step rather than a rewrite.
-
-> **Status:** early and under active development. See the [roadmap](#roadmap) for what's implemented today versus planned. Contributions welcome.
+> **Status:** early. The CPU references and their tests are in place. The CUDA side is scaffolding that hasn't been built on a GPU yet. See [What exists today](#what-exists-today) and the [roadmap](#roadmap).
 
 ---
 
-## Vision
+## How each piece gets built
 
-LiteInfer is a bet on a simple idea: **the best way to reach the frontier is to own every layer of the path there.**
+Every concept goes through the same four steps:
 
-Most people building with transformers stand on top of frameworks so deep that the interesting parts — how attention is actually computed, how a gradient really flows, what a KV cache is doing in memory — are sealed away. LiteInfer takes the opposite stance. It starts from the smallest thing that works, a single transformer block written by hand in CUDA, and grows outward into a complete engine that both **trains and serves**, without ever hiding the machinery.
+1. **Write a plain C reference.** Small and obvious, with no tricks, so it can be checked by hand. References live in `refs/`.
+2. **Test it.** Use known values, edge cases, and finite-difference checks for every gradient. A reference has to be trustworthy before anything is compared against it.
+3. **Write the CUDA version** and test it against the reference on small, seeded inputs.
+4. **Only then make it faster.** Keep the slow version, measure both, and write down *why* the fast one is faster in [`Implementation.md`](Implementation.md), for example with a roofline estimate or a profiler run.
 
-The long-term goal is a single, cohesive codebase that carries a model through its entire lifecycle — tokenize, train, checkpoint, generate — and that keeps reaching toward advanced techniques the field is still actively exploring: fused and flash-style attention, mixture-of-experts, modern positional schemes, quantization, parameter-efficient fine-tuning, speculative decoding, and multi-GPU parallelism. Not as a museum of features, but as capabilities you can read, verify, and change, because you wrote the foundation they stand on.
+Three rules hold throughout:
 
-Three commitments hold as the project grows:
-
-- **Own the whole stack.** From the matmul to the sampler, it's all in this repo, from scratch, on purpose.
-- **Stay readable as it scales.** Every advanced concept must land as code a person can still follow — small modules, clear kernels, a reference beside each one.
-- **Minimal today, frontier tomorrow.** Start with one block that works and is correct; extend toward the state of the art one verifiable step at a time.
-
-LiteInfer isn't trying to replace the big frameworks. It's building the thing they don't offer: a foundation small enough to understand completely and open enough to take anywhere.
-
----
-
-## Why LiteInfer
-
-- **Unified train + serve.** The same kernels power both paths. Train a block, generate from it, no conversion.
-- **Readable to the metal.** Every operation is a hand-written CUDA kernel with a plain-NumPy reference beside it. If you want to know exactly how attention is computed on a GPU, you can just read it.
-- **Dependency-light.** Core needs only the CUDA Toolkit and a C++17 compiler. Python is used only for reference checks and the tokenizer, not at runtime.
-- **Hackable by design.** Swap in your own matmul strategy, fuse a kernel, change the sampler — the surface area is small enough that a single change is a single file.
-- **Correctness you can trust.** Every kernel ships with a reference implementation and a diff harness. Nothing is "probably right."
-- **Built from scratch to be extended.** Because you own every layer, advanced concepts — MoE, flash attention, RoPE, quantization, LoRA — are edits, not battles with someone else's abstractions. LiteInfer starts at one block and is structured so these are next steps, not rewrites.
+- **Every kernel keeps its reference.** `refs/` is the source of truth.
+- **Correct before fast.** A faster kernel must pass the same test as the slow one.
+- **One concept per module.** If something is hard to follow, the fix is to make it smaller.
 
 ---
 
-## Quickstart
+## What exists today
+
+| Area | What's there |
+|---|---|
+| CPU references | Matrix multiply (`refs/utils.h`); RL math (`refs/rl.h`): log-probs and their backward pass, REINFORCE and GRPO advantages, PPO-clip loss, KL penalty, and GRPO on a toy bandit |
+| Tests | `tests/matmul_test.cc`, `tests/rl_test.cc` (19 tests, including finite-difference gradient checks), `tests/elementwise_test.cu` |
+| CUDA | `CUDA_CHECK`, a launch helper, a minimal tensor type, and one elementwise add kernel (not yet built on a GPU) |
+| Build and GPU access | Bazel; one-command GPU runs on Modal; a Colab notebook with a fast edit-and-rerun loop |
+
+Not built yet: the transformer block, training, generation, and the `liteinfer` CLI.
+
+---
+
+## Try it
+
+The CPU references build and run anywhere, macOS included:
 
 ```bash
-# 1. Build
-git clone https://github.com/<you>/liteinfer && cd liteinfer
-make                      # needs the CUDA Toolkit + a C++17 compiler
-
-# 2. Train on a plain text file
-./liteinfer train \
-    --data data/input.txt \
-    --steps 2000 \
-    --lr 3e-4 \
-    --out checkpoints/model.bin
-
-# 3. Generate
-./liteinfer generate \
-    --ckpt checkpoints/model.bin \
-    --prompt "To be, or not to be" \
-    --max-tokens 100 \
-    --temperature 0.8 --top-k 40
+bazel test //tests:matmul_test //tests:rl_test   # reference tests
+bazel run //refs:rl_demo                         # watch GRPO learn a 4-armed bandit
 ```
 
-Prerequisites: an NVIDIA GPU + CUDA Toolkit (`nvcc`, `nvidia-smi`), a C++17 compiler, and Python 3.10+ with `numpy`, `torch`, and `tiktoken` for the reference suite and tokenizer.
+`rl_demo` prints the policy moving from uniform to about 98% on the best arm. It's the whole GRPO step (sample, score, group advantages, clipped update) at the smallest possible scale.
 
-> A freshly trained single-block model produces rough output by design — LiteInfer's early milestone is a *correct* end-to-end pipeline, with depth and quality added along the roadmap.
+Where it's headed (planned, not implemented yet):
+
+```bash
+liteinfer train    --data data/input.txt --steps 2000 --out checkpoints/model.bin
+liteinfer generate --ckpt checkpoints/model.bin --prompt "To be, or not to be" --max-tokens 100
+```
+
+Prerequisites: [Bazel](https://bazel.build) (via [bazelisk](https://github.com/bazelbuild/bazelisk)) and a C/C++17 compiler. For the CUDA code, an NVIDIA GPU with the CUDA Toolkit; the next section covers getting one.
 
 ---
 
 ## Running on a GPU
 
-The CUDA code needs an NVIDIA GPU. The CPU references and their tests build anywhere, macOS included: `bazel test //tests:matmul_test //tests:rl_test`.
+The CUDA code needs an NVIDIA GPU. Three ways to get one:
 
 **One command, on Modal (billed per second):**
 
@@ -102,9 +95,9 @@ All three use `scripts/gpu_setup.sh`, which installs Bazel, finds the CUDA Toolk
 
 ---
 
-## How it works
+## How GPT-2 works
 
-LiteInfer implements the GPT-2 architecture directly. A model is an embedding step, a stack of identical **transformer blocks**, a final normalization, and a projection to vocabulary logits. The block is the heart of the system, and LiteInfer builds it from first principles.
+LiteInfer implements the GPT-2 architecture directly. A model is an embedding step, a stack of identical **transformer blocks**, a final normalization, and a projection to vocabulary logits. The block is the heart of it.
 
 Each block uses **pre-LayerNorm** (normalization before each sublayer):
 
@@ -114,145 +107,121 @@ x ──► LayerNorm ──► Multi-Head Attention ──► (+) ──► Lay
 └──────────────── residual ──────────────────┘        └──── residual ──────┘
 ```
 
-The two `(+)` are **residual connections** — the block adds its update onto the input rather than replacing it, which is what lets gradients flow through deep stacks.
+The two `(+)` are **residual connections**: the block adds its update onto the input rather than replacing it, which is what lets gradients flow through deep stacks.
 
-**Attention**, the core mechanism, runs in seven steps:
+**Attention** runs in seven steps:
 
 1. Project `x` into **Q**, **K**, **V** via a (fused) linear projection.
 2. Split each into `n_head` independent **heads**.
-3. Score = `Q · Kᵀ / √(head_dim)` — the scaling keeps softmax from saturating.
+3. Score = `Q · Kᵀ / √(head_dim)`. The scaling keeps softmax from saturating.
 4. Apply a **causal mask** so token *i* attends only to tokens `≤ i` (upper triangle set to `-∞`).
 5. **Softmax** the scores into weights that sum to 1.
-6. Multiply weights by **V** — each token's output is a weighted blend of what it attended to.
-7. Recombine heads and pass through an output projection.
+6. Multiply the weights by **V**: each token's output is a weighted blend of what it attended to.
+7. Recombine the heads and pass them through an output projection.
 
-**MLP** is the second sublayer: `Linear (d → 4d) → GELU → Linear (4d → d)`. LiteInfer uses **GELU** (the tanh approximation GPT-2 uses), so real GPT-2 weights load and match.
+**MLP** is the second sublayer: `Linear (d → 4d) → GELU → Linear (4d → d)`, with the tanh approximation of GELU that GPT-2 uses, so real GPT-2 weights can be loaded and checked.
 
-At inference, generation is autoregressive — run the forward pass, take the last position's logits, sample the next token, append, repeat — and a **KV cache** stores the keys and values of past tokens so each new step computes attention only for the new one instead of recomputing the whole sequence.
+**Generation** is autoregressive: run the forward pass, take the last position's logits, sample the next token, append it, and repeat. A **KV cache** stores the keys and values of past tokens, so each new step computes attention only for the new token instead of recomputing the whole sequence.
+
+**RL post-training** closes the loop. The model generates responses, a reward function scores them, and GRPO or PPO turns those scores into a gradient on the same weights. With training and generation in one codebase, the model that generates is the model that gets updated.
 
 ---
 
-## Under the hood
+## Layout
 
-The compute layer is a small set of hand-written CUDA kernels, each with a NumPy reference under `refs/`:
+Modules marked *planned* don't exist yet; the layout shows where each concept will live.
 
-| Module | Kernels |
+| Module | Contents |
 |--------|---------|
-| `ops/matmul` | naive → shared-memory tiled → optional cuBLAS fast path |
-| `ops/elementwise` | GELU, ReLU, bias-add, residual-add, scale |
-| `ops/reduce` | numerically-stable softmax, LayerNorm (warp-shuffle reductions) |
-| `layers/` | linear (fwd/bwd), multi-head attention, the full block |
-| `train/` | cross-entropy loss, SGD, AdamW |
-| `serve/` | greedy / temperature / top-k / top-p sampling, KV cache |
-| `rl/` | rollouts with per-token logprobs, rewards, GRPO/PPO advantages, clipped policy loss + KL |
+| `ops/elementwise` | add today; GELU, bias-add, residual-add, scale planned |
+| `ops/matmul` | *planned:* naive → shared-memory tiled → Tensor Core |
+| `ops/reduce` | *planned:* numerically stable softmax, LayerNorm (warp-shuffle reductions) |
+| `layers/` | *planned:* linear (forward/backward), multi-head attention, the full block |
+| `train/` | *planned:* cross-entropy loss, SGD, AdamW |
+| `serve/` | *planned:* greedy / temperature / top-k / top-p sampling, KV cache |
+| `rl/` | *planned:* rollouts with per-token log-probs, rewards, GRPO/PPO advantages, clipped policy loss + KL (CPU references exist in `refs/rl.h`) |
 
 ```
 liteinfer/
 ├── src/
 │   ├── cuda_utils.cuh     # CUDA_CHECK, launch helpers
-│   ├── tensor.h           # shape + device pointer
-│   ├── ops/               # matmul, elementwise, reduce
-│   ├── layers/            # linear, attention, block
-│   ├── train/             # loss, optim
-│   ├── serve/             # sampler, kv_cache
-│   └── rl/                # rollout, reward, advantage, policy loss
-├── refs/                  # NumPy/PyTorch references (the correctness oracle)
-└── tests/                 # fixed-input cases + expected outputs
+│   ├── tensor.h           # minimal device tensor
+│   ├── main.cu            # CLI entry point (a smoke test for now)
+│   └── ops/               # kernels: elementwise today
+├── refs/                  # plain C references: the correctness oracle
+├── tests/                 # googletest: references + CUDA kernels against them
+├── scripts/               # GPU setup, Modal runner, Colab sync
+├── notebooks/             # Colab notebook
+└── Implementation.md      # design notes and what each step taught
 ```
 
-**Correctness model.** Every kernel is checked against its reference on small, seeded inputs (tolerance ~1e-4 for FP32); backward passes are gradient-checked against finite differences. A key validation milestone is loading real GPT-2 weights and matching the reference logits exactly — when that passes, the whole ops layer is proven correct at once.
+**How correctness is checked.** Each CUDA kernel is compared against its C reference on small, seeded inputs (tolerance around 1e-4 for FP32), and every backward pass is checked against finite differences. A later milestone is loading real GPT-2 weights and matching the reference logits; once that passes, every op it uses has been checked.
 
 ---
 
 ## Roadmap
 
-LiteInfer is built in stages. Each lands as a working, tested capability.
+Each step lands as a working, tested piece, and each one is there for what it teaches.
 
 **Core engine**
-- [ ] CUDA foundation — error-checked launches, tensor type
-- [ ] Op library — matmul (naive + tiled), elementwise, softmax, LayerNorm
-- [ ] Forward transformer block, verified against PyTorch
-- [ ] Training — cross-entropy, backward pass, AdamW; overfits a single batch
-- [ ] Inference — autoregressive generation with sampling + KV cache
+- [ ] CUDA foundation: error-checked launches, tensor type (scaffolded, not yet built on a GPU)
+- [ ] Op library: matmul (naive + tiled), elementwise, softmax, LayerNorm (CPU matmul reference done)
+- [ ] Forward transformer block, verified against a reference
+- [ ] Training: cross-entropy, backward pass, AdamW; overfit a single batch
+- [ ] Inference: autoregressive generation with sampling + KV cache
 
-**Scaling up**
-- [ ] Multi-block GPT-2; load pretrained HuggingFace weights and match logits
-- [ ] Mixed precision (FP16) for training and inference
+**Going deeper**
+- [ ] Multi-block GPT-2; load pretrained weights and match logits
+- [ ] Mixed precision (FP16)
 - [ ] Fused kernels (bias+GELU, flash-attention-style fused attention)
 - [ ] Tensor Core (WMMA) matmul
 - [ ] Learning-rate schedules, gradient clipping, checkpointing
-- [ ] Batched inference, INT8 quantization, HTTP serving endpoint
+- [ ] Batched inference, INT8 quantization
 - [ ] From-scratch byte-level BPE tokenizer
 
-**RL post-training** *(where train and serve meet: the same model generates, is scored, and is updated, with no weight sync)*
+**RL post-training** *(where training and generation meet: the same model generates, is scored, and is updated)*
 - [x] CPU references: log-probs + backward, REINFORCE / GRPO advantages, PPO-clip loss, k3 KL penalty, GRPO on a toy bandit (`refs/rl.h`)
-- [ ] Rollout path: batched sampling that returns per-token logprobs and a response mask
-- [ ] CUDA kernels: log-softmax + gather (fwd/bwd), masked PPO-clip + KL loss
+- [ ] Rollout path: batched sampling that returns per-token log-probs and a response mask
+- [ ] CUDA kernels: log-softmax + gather (forward/backward), masked PPO-clip + KL loss
 - [ ] Checkable rewards on synthetic tasks (addition, reversal, sorting); briefly pretrain, then RL
 - [ ] GRPO end-to-end on the GPU with a frozen reference model
 - [ ] PPO with a value head + GAE
 - [ ] Reward model (GPT-2 with a scalar head) and DPO from preference pairs
-- [ ] Split rollout and training across GPUs
 
-**Advanced horizon** *(where the from-scratch foundation pays off)*
-- [ ] Modern attention variants — grouped-query attention, rotary embeddings (RoPE), ALiBi
+**Later topics to explore**
+- [ ] Attention variants: grouped-query attention, rotary embeddings (RoPE), ALiBi
 - [ ] Mixture-of-Experts (MoE) blocks with token routing
-- [ ] INT8 / INT4 quantization and quantized inference
-- [ ] Parameter-efficient fine-tuning (LoRA / QLoRA)
-- [ ] Speculative decoding and paged-attention / continuous batching
+- [ ] Parameter-efficient fine-tuning (LoRA)
+- [ ] Speculative decoding, paged attention, continuous batching
 - [ ] Multi-GPU: tensor and pipeline parallelism
-- [ ] Other architectures on the same kernels (Llama-style, GQA + SwiGLU + RMSNorm)
+- [ ] Llama-style blocks (RMSNorm + SwiGLU) on the same kernels
 
 ---
 
-## Design philosophy
+## Learning from
 
-LiteInfer optimizes for **understandability per line**. A contributor should be able to trace any number — a logit, a gradient, a generated token — back through readable kernels to its source. Three rules keep it that way:
+LiteInfer leans heavily on these. They're the places to look when something here is unclear:
 
-1. **Every kernel has a reference and keeps it.** The `refs/` suite is the source of truth, not a nice-to-have.
-2. **Correctness before performance.** A slow correct kernel ships first; the fast one must still pass the same test.
-3. **One concept per module.** Small surface area is the feature. When something is unclear, the fix is to make it smaller, not to add a layer.
-
----
-
-## Extending LiteInfer
-
-The from-scratch design isn't a starting point you outgrow — it's the reason the hard stuff stays reachable. Because there's no framework between you and the kernels, extending LiteInfer means editing code you already understand:
-
-- **A new attention variant** (RoPE, GQA, ALiBi) is a change to `layers/attention.cu` and its reference — not a subclass fighting a base class's assumptions.
-- **A new architecture** (Llama-style with RMSNorm + SwiGLU) reuses the same matmul, reduction, and sampling kernels; you swap the block, not the engine.
-- **Quantization or LoRA** slots into the linear layer, where the weights already live, because you control the weight format end to end.
-- **A fused or flash-style kernel** drops in behind the same op interface, validated against the naive reference that's already there.
-
-Every extension follows one rule: it ships with a reference implementation and passes the diff/gradient-check harness. That's what keeps "advanced" from meaning "unverifiable." The roadmap's [advanced horizon](#roadmap) is exactly this list of natural next steps — the foundation is built so they're additions, not rewrites.
-
-This is also what makes LiteInfer a good place to *learn* GPU deep-learning internals — but the readability is a design goal in its own right, not a disclaimer.
+- **[llm.c](https://github.com/karpathy/llm.c)**: GPT-2 training from scratch in C/CUDA. The closest reference for the kernels and training loop.
+- **[nanoGPT](https://github.com/karpathy/nanoGPT)**: the clearest PyTorch picture of GPT-2. Useful as the mental model and for producing reference outputs.
+- **[llama.cpp](https://github.com/ggerganov/llama.cpp)**: how a real inference runtime handles sampling, caching, and quantization.
 
 ---
 
-## Prior art & how LiteInfer differs
+## Reading list
 
-LiteInfer stands on the shoulders of some excellent projects, and it's worth being clear about where it sits:
-
-- **[llm.c](https://github.com/karpathy/llm.c)** — a superb from-scratch GPT-2 *training* implementation in C/CUDA. LiteInfer shares its spirit but folds **inference and serving** (sampling, KV cache) into the same repo and tensors, so training and generation aren't separate concerns.
-- **[llama.cpp](https://github.com/ggerganov/llama.cpp)** — a highly optimized *inference* runtime. LiteInfer trades raw breadth and optimization for a much smaller, GPT-2-focused codebase that also *trains*, and that stays readable rather than maximally tuned.
-- **PyTorch / nanoGPT** — great for the high-level model, but the compute is hidden behind the framework. LiteInfer exposes it: the kernels are the repo.
-
-LiteInfer's niche: **one small CUDA codebase that both trains and serves GPT-2, readable end to end.** If you want maximum throughput on many architectures, use the projects above. If you want to own the whole loop in code you can read and change, use LiteInfer.
+- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-programming-guide/): read by section as needed.
+- [Making Deep Learning Go Brrrr From First Principles](https://horace.io/brrr_intro.html): compute-bound vs. memory-bound, the lens for every "why is this faster" note.
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762) and the GPT-2 paper (*Language Models are Unsupervised Multitask Learners*): the architecture.
+- [Proximal Policy Optimization](https://arxiv.org/abs/1707.06347) and [DeepSeekMath](https://arxiv.org/abs/2402.03300) (which introduced GRPO): the RL objectives in `refs/rl.h`.
+- [Approximating KL Divergence](http://joschu.net/blog/kl-approx.html): where the k3 KL estimator comes from.
+- [LoRA](https://arxiv.org/abs/2106.09685), [LoRA Without Regret](https://thinkingmachines.ai/blog/lora/), and [The dynamics of Multi-LoRA RL Inference at Scale](https://labs.baseten.co/081): LoRA, and how it's served for many RL runs at once.
 
 ---
 
 ## Contributing
 
-Contributions are welcome — new kernels, fused paths, precision modes, or references. The bar is simple: anything you add must come with a reference implementation and pass the diff/gradient-check harness. Keep modules small and one-concept. Open an issue to discuss a direction before a large PR.
-
----
-
-## Resources
-
-- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/) — reference by section as needed.
-- *nanoGPT* for the clean PyTorch mental model of GPT-2; *llm.c* for a from-scratch C/CUDA training reference.
-- "Attention Is All You Need" and the GPT-2 paper for the architecture.
+This is a personal learning project, but suggestions, corrections, and questions are welcome. The one rule for code is the same as above: anything added comes with a reference implementation and a test.
 
 ## License
 
