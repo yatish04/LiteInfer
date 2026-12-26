@@ -266,4 +266,4 @@ Contributions are welcome — new kernels, fused paths, precision modes, or refe
 
 ## License
 
-MIT (or your choice).
+MIT. See [LICENSE](LICENSE).
