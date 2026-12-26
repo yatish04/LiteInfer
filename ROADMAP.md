@@ -1,6 +1,6 @@
 # LiteInfer roadmap
 
-LiteInfer is a learning project. The depth goes into **kernels, training, inference, and framework internals**. GPT-2 (124M) is the workload: it is small, well documented, and easy to check against Hugging Face. Model quality is not a goal. RL post-training and continual learning come at the end, as applications built on the engine.
+LiteInfer is a learning project. The depth goes into **kernels, training, inference, and framework internals**. GPT-2 (124M) is the workload: it is small, well documented, and easy to check against Hugging Face. Model quality is not a goal. RL post-training, continual learning, and agentic workloads come at the end, as applications built on the engine.
 
 Phases are ordered so each one builds on the last. A phase is done when its exit criteria pass as tests, not when the code compiles.
 
@@ -149,6 +149,26 @@ These reuse everything above. They are where the engine gets exercised, not wher
 - [ ] One adapter per task, with routing at serve time
 - [ ] Live loop: server and trainer running together, versioned adapters, hot-swap without restart
 - [ ] Staleness: rollouts from adapter v<sub>N</sub> trained at v<sub>N+k</sub>, corrected by the PPO ratio against `logp_old`
+
+**Agentic inference and training** *(the model calls tools in a loop; the systems problems are long-lived sessions, pauses, and branching)*
+
+Inference:
+- [ ] Toy agent environment: a calculator tool called through special tokens, and a host-side loop that runs the tool and feeds the result back
+- [ ] Stop and resume: pause decoding at a tool call, keep the session's KV cache, append the tool result, and continue without re-prefilling
+- [ ] Prefix caching across turns and sessions: share KV blocks for a common system prompt (block hashing or a radix tree over the paged cache)
+- [ ] Parking sessions while tools run: keep, evict, or offload a waiting session's KV cache to host memory; measure the memory versus latency trade-off
+- [ ] Forking: branch one session into several (parallel tool calls, best-of-n) with copy-on-write KV blocks
+- [ ] Constrained decoding: mask logits so tool calls are always well-formed (a small grammar or JSON-schema state machine, plus a mask kernel)
+- [ ] Scheduler for agent workloads: many short decode bursts separated by tool waits
+
+Training:
+- [ ] Multi-turn supervised fine-tuning on generated tool-use traces
+- [ ] Multi-turn rollouts: trajectories that interleave model tokens and tool outputs
+- [ ] Loss masks that train only on model-generated tokens, never on tool output
+- [ ] Trajectory-level rewards and credit assignment across turns (GRPO over whole episodes)
+- [ ] Asynchronous rollouts: episodes of very different lengths; keep the GPU busy despite stragglers, and correct for staleness with the PPO ratio
+
+**Exit:** GPT-2 trained to call the calculator beats GPT-2 alone on arithmetic, and multi-turn sessions resume without re-prefilling (measured).
 
 **Other architectures** *(only when they force new systems work)*
 - [ ] Mixture-of-Experts: token routing, grouped expert matmuls, expert parallelism
