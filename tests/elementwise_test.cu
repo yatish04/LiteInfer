@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 
 #include "src/cuda_utils.cuh"
-#include "src/ops/elementwise.cuh"
+#include "src/kernels/elementwise.cuh"
 
 namespace {
 
@@ -21,7 +21,7 @@ TEST(Elementwise, AddMatchesReference) {
   CUDA_CHECK(cudaMemcpy(da, a.data(), kN * sizeof(float), cudaMemcpyHostToDevice));
   CUDA_CHECK(cudaMemcpy(db, b.data(), kN * sizeof(float), cudaMemcpyHostToDevice));
 
-  liteinfer::ops::Add(da, db, dout, kN);
+  liteinfer::kernels::Add(da, db, dout, kN);
   CUDA_CHECK(cudaDeviceSynchronize());
   CUDA_CHECK(cudaMemcpy(out.data(), dout, kN * sizeof(float), cudaMemcpyDeviceToHost));
 

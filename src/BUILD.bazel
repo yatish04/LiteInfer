@@ -17,6 +17,6 @@ cuda_binary(
     srcs = ["main.cu"],
     deps = [
         ":core",
-        "//src/ops",
+        "//src/kernels",
     ],
 )

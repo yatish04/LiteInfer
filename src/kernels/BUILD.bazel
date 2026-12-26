@@ -4,7 +4,7 @@ package(default_visibility = ["//visibility:public"])
 
 # Elementwise / activation kernels. Add matmul.cu, reduce.cu, etc. alongside.
 cuda_library(
-    name = "ops",
+    name = "kernels",
     srcs = ["elementwise.cu"],
     hdrs = ["elementwise.cuh"],
     deps = ["//src:core"],

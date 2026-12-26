@@ -164,26 +164,29 @@ At inference, generation is autoregressive — run the forward pass, take the la
 
 The compute layer is a small set of hand-written CUDA kernels, each with a C reference under `refs/`:
 
-| Module | Kernels |
+| Module | What's in it |
 |--------|---------|
-| `ops/matmul` | naive → shared-memory tiled → optional cuBLAS fast path |
-| `ops/elementwise` | GELU, ReLU, bias-add, residual-add, scale |
-| `ops/reduce` | numerically-stable softmax, LayerNorm (warp-shuffle reductions) |
-| `layers/` | linear (fwd/bwd), multi-head attention, the full block |
-| `train/` | cross-entropy loss, SGD, AdamW |
-| `serve/` | greedy / temperature / top-k / top-p sampling, KV cache |
-| `rl/` | rollouts with per-token logprobs, rewards, GRPO/PPO advantages, clipped policy loss + KL |
+| `kernels/matmul` | naive → shared-memory tiled → register-blocked → Tensor Core |
+| `kernels/elementwise` | GELU, ReLU, bias-add, residual-add, scale |
+| `kernels/reduce`, `softmax`, `layernorm` | numerically-stable softmax, LayerNorm (warp-shuffle reductions) |
+| `optimizers/` | SGD, AdamW → fused multi-tensor AdamW, gradient clipping, 8-bit state, ZeRO |
+| `engine/train/` | data loader, training loop, checkpointing, data parallel |
+| `engine/infer/` | generation loop, KV cache, sampling, batching, scheduler |
+| `layers/` *(planned)* | linear (fwd/bwd), multi-head attention, the full block |
+| `rl/` *(planned)* | rollouts with per-token logprobs, rewards, GRPO/PPO advantages, clipped policy loss + KL |
 
 ```
 liteinfer/
 ├── src/
 │   ├── cuda_utils.cuh     # CUDA_CHECK, launch helpers
 │   ├── tensor.h           # shape + device pointer
-│   ├── ops/               # matmul, elementwise, reduce
-│   ├── layers/            # linear, attention, block
-│   ├── train/             # loss, optim
-│   ├── serve/             # sampler, kv_cache
-│   └── rl/                # rollout, reward, advantage, policy loss
+│   ├── kernels/           # the op library: elementwise, reduce, softmax, matmul, attention
+│   ├── optimizers/        # AdamW, clipping, mixed-precision step, sharded state
+│   ├── engine/
+│   │   ├── train/         # data loader, training loop, checkpoints
+│   │   └── infer/         # generation loop, KV cache, sampling, scheduler
+│   ├── layers/            # (planned) linear, attention, block
+│   └── rl/                # (planned) rollout, reward, advantage, policy loss
 ├── refs/                  # C references (the correctness oracle)
 └── tests/                 # fixed-input cases + expected outputs
 ```

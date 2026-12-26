@@ -1,8 +1,8 @@
-#include "src/ops/elementwise.cuh"
+#include "src/kernels/elementwise.cuh"
 
 #include "src/cuda_utils.cuh"
 
-namespace liteinfer::ops {
+namespace liteinfer::kernels {
 namespace {
 
 __global__ void AddKernel(const float* a, const float* b, float* out, int n) {
@@ -18,4 +18,4 @@ void Add(const float* a, const float* b, float* out, int n) {
   CUDA_CHECK(cudaGetLastError());
 }
 
-}  // namespace liteinfer::ops
+}  // namespace liteinfer::kernels
