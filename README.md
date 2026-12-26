@@ -221,6 +221,15 @@ LiteInfer is built in stages. Each lands as a working, tested capability.
 - [ ] Reward model (GPT-2 with a scalar head) and DPO from preference pairs
 - [ ] Split rollout and training across GPUs
 
+**Continual learning** *(keep learning after deployment without forgetting: serve base + LoRA v<sub>N</sub>, collect prompts and rewards, train v<sub>N+1</sub>, hot-swap, repeat)*
+- [ ] CPU reference: a bandit whose reward probabilities shift mid-run; compare how `kl_beta` and replay trade stability against plasticity
+- [ ] Evaluation harness: train on tasks one after another, re-test every task after each; report average accuracy, forgetting, and forward transfer
+- [ ] Sequential toy tasks on GPT-2 (addition → reversal → sorting); compare full fine-tuning, LoRA, replay buffer, and KL anchor
+- [ ] EWC (elastic weight consolidation) as a paper-to-code exercise
+- [ ] One adapter per task, with routing at serve time
+- [ ] Live loop: server and trainer running together, versioned adapters, hot-swap without restart
+- [ ] Staleness: rollouts from adapter v<sub>N</sub> trained at v<sub>N+k</sub>, corrected by the PPO ratio against `logp_old`
+
 **Advanced horizon** *(where the from-scratch foundation pays off)*
 - [ ] Modern attention variants — grouped-query attention, rotary embeddings (RoPE), ALiBi
 - [ ] Mixture-of-Experts (MoE) blocks with token routing
