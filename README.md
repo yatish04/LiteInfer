@@ -43,7 +43,7 @@ LiteInfer isn't trying to replace the big frameworks. It's building the thing th
 ## Why LiteInfer
 
 - **Unified train + serve.** The same kernels power both paths. Train a block, generate from it, no conversion.
-- **Readable to the metal.** Every operation is a hand-written CUDA kernel with a plain-NumPy reference beside it. If you want to know exactly how attention is computed on a GPU, you can just read it.
+- **Readable to the metal.** Every operation is a hand-written CUDA kernel with a plain C reference beside it. If you want to know exactly how attention is computed on a GPU, you can just read it.
 - **Dependency-light.** Core needs only the CUDA Toolkit and a C++17 compiler. Python is used only for reference checks and the tokenizer, not at runtime.
 - **Hackable by design.** Swap in your own matmul strategy, fuse a kernel, change the sampler — the surface area is small enough that a single change is a single file.
 - **Correctness you can trust.** Every kernel ships with a reference implementation and a diff harness. Nothing is "probably right."
@@ -161,7 +161,7 @@ At inference, generation is autoregressive — run the forward pass, take the la
 
 ## Under the hood
 
-The compute layer is a small set of hand-written CUDA kernels, each with a NumPy reference under `refs/`:
+The compute layer is a small set of hand-written CUDA kernels, each with a C reference under `refs/`:
 
 | Module | Kernels |
 |--------|---------|
@@ -183,7 +183,7 @@ liteinfer/
 │   ├── train/             # loss, optim
 │   ├── serve/             # sampler, kv_cache
 │   └── rl/                # rollout, reward, advantage, policy loss
-├── refs/                  # NumPy/PyTorch references (the correctness oracle)
+├── refs/                  # C references (the correctness oracle)
 └── tests/                 # fixed-input cases + expected outputs
 ```
 
@@ -193,51 +193,21 @@ liteinfer/
 
 ## Roadmap
 
-LiteInfer is built in stages. Each lands as a working, tested capability.
+LiteInfer is built in phases. Each one ends with exit criteria that pass as tests, and each piece goes C reference → naive kernel → optimized kernel. The full checklist is in **[ROADMAP.md](ROADMAP.md)**.
 
-**Core engine**
-- [ ] CUDA foundation — error-checked launches, tensor type
-- [ ] Op library — matmul (naive + tiled), elementwise, softmax, LayerNorm
-- [ ] Forward transformer block, verified against PyTorch
-- [ ] Training — cross-entropy, backward pass, AdamW; overfits a single batch
-- [ ] Inference — autoregressive generation with sampling + KV cache
+*Focus: the depth goes into kernels, training, inference, and framework internals. The model (GPT-2) is the workload; RL post-training and continual learning are later applications built on the engine.*
 
-**Scaling up**
-- [ ] Multi-block GPT-2; load pretrained HuggingFace weights and match logits
-- [ ] Mixed precision (FP16) for training and inference
-- [ ] Fused kernels (bias+GELU, flash-attention-style fused attention)
-- [ ] Tensor Core (WMMA) matmul
-- [ ] Learning-rate schedules, gradient clipping, checkpointing
-- [ ] Batched inference, INT8 quantization, HTTP serving endpoint
-- [ ] From-scratch byte-level BPE tokenizer
-
-**RL post-training** *(where train and serve meet: the same model generates, is scored, and is updated, with no weight sync)*
-- [x] CPU references: log-probs + backward, REINFORCE / GRPO advantages, PPO-clip loss, k3 KL penalty, GRPO on a toy bandit (`refs/rl.h`)
-- [ ] Rollout path: batched sampling that returns per-token logprobs and a response mask
-- [ ] CUDA kernels: log-softmax + gather (fwd/bwd), masked PPO-clip + KL loss
-- [ ] Checkable rewards on synthetic tasks (addition, reversal, sorting); briefly pretrain, then RL
-- [ ] GRPO end-to-end on the GPU with a frozen reference model
-- [ ] PPO with a value head + GAE
-- [ ] Reward model (GPT-2 with a scalar head) and DPO from preference pairs
-- [ ] Split rollout and training across GPUs
-
-**Continual learning** *(keep learning after deployment without forgetting: serve base + LoRA v<sub>N</sub>, collect prompts and rewards, train v<sub>N+1</sub>, hot-swap, repeat)*
-- [ ] CPU reference: a bandit whose reward probabilities shift mid-run; compare how `kl_beta` and replay trade stability against plasticity
-- [ ] Evaluation harness: train on tasks one after another, re-test every task after each; report average accuracy, forgetting, and forward transfer
-- [ ] Sequential toy tasks on GPT-2 (addition → reversal → sorting); compare full fine-tuning, LoRA, replay buffer, and KL anchor
-- [ ] EWC (elastic weight consolidation) as a paper-to-code exercise
-- [ ] One adapter per task, with routing at serve time
-- [ ] Live loop: server and trainer running together, versioned adapters, hot-swap without restart
-- [ ] Staleness: rollouts from adapter v<sub>N</sub> trained at v<sub>N+k</sub>, corrected by the PPO ratio against `logp_old`
-
-**Advanced horizon** *(where the from-scratch foundation pays off)*
-- [ ] Modern attention variants — grouped-query attention, rotary embeddings (RoPE), ALiBi
-- [ ] Mixture-of-Experts (MoE) blocks with token routing
-- [ ] INT8 / INT4 quantization and quantized inference
-- [ ] Parameter-efficient fine-tuning (LoRA / QLoRA)
-- [ ] Speculative decoding and paged-attention / continuous batching
-- [ ] Multi-GPU: tensor and pipeline parallelism
-- [ ] Other architectures on the same kernels (Llama-style, GQA + SwiGLU + RMSNorm)
+| Phase | What gets built | Status |
+|---|---|---|
+| 0. Foundations | Bazel + CUDA build, test helpers, C references, GPU workflows | mostly done |
+| 1. Kernels | elementwise, transpose, reductions, softmax, LayerNorm, matmul (naive → tiled → register-blocked), roofline for each | not started |
+| 2. Forward pass | weight converter, attention, MLP, full GPT-2; greedy output matches Hugging Face token for token | not started |
+| 3. Training | backward kernels by hand, fused softmax + cross-entropy, AdamW, data loader; one step matches PyTorch | not started |
+| 4. Framework internals | strided tensors and views, caching allocator, op dispatch, autograd | not started |
+| 5. Inference engine | KV cache, sampling, CUDA Graphs, streams, paged KV cache, continuous batching | not started |
+| 6. Performance | fused and flash-style attention, Tensor Cores, mixed precision, fused AdamW, 8-bit optimizer state, quantization | not started |
+| 7. Multi-GPU | NCCL, data parallel, ZeRO 1 → 3, tensor parallel | not started |
+| 8. Applications | LoRA, RL post-training (C references done), continual learning, other architectures | later |
 
 ---
 
@@ -260,7 +230,7 @@ The from-scratch design isn't a starting point you outgrow — it's the reason t
 - **Quantization or LoRA** slots into the linear layer, where the weights already live, because you control the weight format end to end.
 - **A fused or flash-style kernel** drops in behind the same op interface, validated against the naive reference that's already there.
 
-Every extension follows one rule: it ships with a reference implementation and passes the diff/gradient-check harness. That's what keeps "advanced" from meaning "unverifiable." The roadmap's [advanced horizon](#roadmap) is exactly this list of natural next steps — the foundation is built so they're additions, not rewrites.
+Every extension follows one rule: it ships with a reference implementation and passes the diff/gradient-check harness. That's what keeps "advanced" from meaning "unverifiable." Phases 6–8 of the [roadmap](ROADMAP.md) are exactly this list of natural next steps — the foundation is built so they're additions, not rewrites.
 
 This is also what makes LiteInfer a good place to *learn* GPU deep-learning internals — but the readability is a design goal in its own right, not a disclaimer.
 
