@@ -199,7 +199,7 @@ liteinfer/
 
 LiteInfer is built in phases. Each one ends with exit criteria that pass as tests, and each piece goes C reference → naive kernel → optimized kernel. The full checklist is in **[ROADMAP.md](ROADMAP.md)**.
 
-*Focus: the depth goes into kernels, training, inference, and framework internals. The model (GPT-2) is the workload; RL post-training and continual learning are later applications built on the engine.*
+*Focus: the depth goes into kernels, training, inference, and framework internals. The model (GPT-2) is the workload; RL post-training, continual learning, and agentic workloads are later applications built on the engine.*
 
 | Phase | What gets built | Status |
 |---|---|---|
@@ -211,7 +211,7 @@ LiteInfer is built in phases. Each one ends with exit criteria that pass as test
 | 5. Inference engine | KV cache, sampling, CUDA Graphs, streams, paged KV cache, continuous batching | not started |
 | 6. Performance | fused and flash-style attention, Tensor Cores, mixed precision, fused AdamW, 8-bit optimizer state, quantization | not started |
 | 7. Multi-GPU | NCCL, data parallel, ZeRO 1 → 3, tensor parallel | not started |
-| 8. Applications | LoRA, RL post-training (C references done), continual learning, other architectures | later |
+| 8. Applications | LoRA, RL post-training (C references done), continual learning, agentic inference and training, other architectures | later |
 
 ---
 
