@@ -69,7 +69,7 @@ LiteInfer is a personal learning project. The point is to understand what happen
 | CUDA | `CUDA_CHECK`, a launch helper, a minimal tensor type, and one elementwise add kernel (not yet built on a GPU) |
 | Build and GPU access | Bazel; one-command GPU runs on Modal; a Colab notebook with a fast edit-and-rerun loop (see [Running on a GPU](#running-on-a-gpu)) |
 
-Not built yet: the transformer block, training, generation, and the `liteinfer` CLI, so the Quickstart below shows where the project is headed. What runs today, on any machine:
+Not built yet: the transformer block, training, generation, and the `liteinfer` CLI, so those Quickstart steps are marked as planned. What runs today, on any machine:
 
 ```bash
 bazel test //tests:matmul_test //tests:rl_test   # reference tests
@@ -81,26 +81,27 @@ bazel run //refs:rl_demo                         # watch GRPO learn a 4-armed ba
 ## Quickstart
 
 ```bash
-# 1. Build
-git clone https://github.com/<you>/liteinfer && cd liteinfer
-make                      # needs the CUDA Toolkit + a C++17 compiler
+# 1. Build and test (works today)
+git clone https://github.com/yatish04/LiteInfer && cd LiteInfer
+bazel test //tests:matmul_test //tests:rl_test     # C references: any machine, macOS included
+scripts/gpu_setup.sh && bazel test //tests/...      # everything: Linux + NVIDIA GPU
 
-# 2. Train on a plain text file
-./liteinfer train \
+# 2. Train on a plain text file (planned: Phase 3)
+bazel run //src:liteinfer -- train \
     --data data/input.txt \
     --steps 2000 \
     --lr 3e-4 \
     --out checkpoints/model.bin
 
-# 3. Generate
-./liteinfer generate \
+# 3. Generate (planned: Phase 5)
+bazel run //src:liteinfer -- generate \
     --ckpt checkpoints/model.bin \
     --prompt "To be, or not to be" \
     --max-tokens 100 \
     --temperature 0.8 --top-k 40
 ```
 
-Prerequisites: an NVIDIA GPU + CUDA Toolkit (`nvcc`, `nvidia-smi`), a C++17 compiler, and Python 3.10+ with `numpy`, `torch`, and `tiktoken` for the reference suite and tokenizer.
+Prerequisites: [Bazelisk](https://github.com/bazelbuild/bazelisk) installed as `bazel` (it fetches the Bazel version pinned in `.bazelversion`; `brew install bazelisk` on macOS, and `scripts/gpu_setup.sh` installs it on Linux) and a C++17 compiler. The CUDA code also needs an NVIDIA GPU and the CUDA Toolkit (`nvcc`, `nvidia-smi`); no GPU of your own is fine, see [Running on a GPU](#running-on-a-gpu). Python 3.10+ with `torch`, `transformers`, and `tiktoken` comes in at Phase 2, for converting GPT-2 weights, producing reference logits, and tokenizing.
 
 > A freshly trained single-block model produces rough output by design — LiteInfer's early milestone is a *correct* end-to-end pipeline, with depth and quality added along the roadmap.
 
@@ -256,7 +257,7 @@ Contributions are welcome — new kernels, fused paths, precision modes, or refe
 
 ## Resources
 
-- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/) — reference by section as needed.
+- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-programming-guide/) — reference by section as needed.
 - *nanoGPT* for the clean PyTorch mental model of GPT-2; *llm.c* for a from-scratch C/CUDA training reference.
 - "Attention Is All You Need" and the GPT-2 paper for the architecture.
 - [Making Deep Learning Go Brrrr From First Principles](https://horace.io/brrr_intro.html): compute-bound vs. memory-bound, the lens for every "why is this faster" note.
@@ -266,4 +267,4 @@ Contributions are welcome — new kernels, fused paths, precision modes, or refe
 
 ## License
 
-MIT (or your choice).
+MIT. See [LICENSE](LICENSE).
