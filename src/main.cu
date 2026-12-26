@@ -2,10 +2,10 @@
 #include <vector>
 
 #include "src/cuda_utils.cuh"
-#include "src/ops/elementwise.cuh"
+#include "src/kernels/elementwise.cuh"
 
 // Placeholder entrypoint. Real subcommands (train / generate) land here as the
-// engine grows; for now this smoke-tests the toolchain and the ops library.
+// engine grows; for now this smoke-tests the toolchain and the kernels library.
 int main(int argc, char** argv) {
   constexpr int kN = 8;
   std::vector<float> host_a(kN, 1.0f), host_b(kN, 2.0f), host_out(kN, 0.0f);
@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
   CUDA_CHECK(cudaMemcpy(da, host_a.data(), kN * sizeof(float), cudaMemcpyHostToDevice));
   CUDA_CHECK(cudaMemcpy(db, host_b.data(), kN * sizeof(float), cudaMemcpyHostToDevice));
 
-  liteinfer::ops::Add(da, db, dout, kN);
+  liteinfer::kernels::Add(da, db, dout, kN);
   CUDA_CHECK(cudaDeviceSynchronize());
 
   CUDA_CHECK(cudaMemcpy(host_out.data(), dout, kN * sizeof(float), cudaMemcpyDeviceToHost));

@@ -6,7 +6,7 @@ cuda_test(
     srcs = ["elementwise_test.cu"],
     deps = [
         "//src:core",
-        "//src/ops",
+        "//src/kernels",
         "@googletest//:gtest_main",
     ],
 )
