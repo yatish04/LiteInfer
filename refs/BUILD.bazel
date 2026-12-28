@@ -17,6 +17,13 @@ cc_binary(
     deps = [":utils"],
 )
 
+# References for the elementwise kernels (add; later scale, GELU, bias-add).
+cc_library(
+    name = "elementwise",
+    srcs = ["elementwise.c"],
+    hdrs = ["elementwise.h"],
+)
+
 # RL post-training references (REINFORCE / GRPO / PPO-clip, KL penalty, toy
 # bandit). Oracle for the future CUDA kernels in src/rl.
 cc_library(
