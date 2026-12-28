@@ -203,7 +203,7 @@ LiteInfer is built in phases. Each one ends with exit criteria that pass as test
 
 | Phase | What gets built | Status |
 |---|---|---|
-| 0. Foundations | Bazel + CUDA build, test helpers, C references, GPU workflows | mostly done |
+| 0. Foundations | Bazel + CUDA build, test helpers, C references, GPU workflows | done |
 | 1. Kernels | elementwise, transpose, reductions, softmax, LayerNorm, matmul (naive → tiled → register-blocked), roofline for each | not started |
 | 2. Forward pass | weight converter, attention, MLP, full GPT-2; greedy output matches Hugging Face token for token | not started |
 | 3. Training | backward kernels by hand, fused softmax + cross-entropy, AdamW, data loader; one step matches PyTorch | not started |

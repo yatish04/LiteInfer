@@ -1,11 +1,39 @@
-load("@rules_cc//cc:defs.bzl", "cc_test")
-load("@rules_cuda//cuda:defs.bzl", "cuda_test")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_cuda//cuda:defs.bzl", "cuda_library", "cuda_test")
+
+# Shared test helpers. test_utils is CPU-only (AllClose, RandomVector);
+# cuda_test_utils adds DeviceBuffer for kernel tests.
+cc_library(
+    name = "test_utils",
+    testonly = True,
+    hdrs = ["test_utils.h"],
+    deps = ["@googletest//:gtest"],
+)
+
+cuda_library(
+    name = "cuda_test_utils",
+    testonly = True,
+    hdrs = ["cuda_test_utils.cuh"],
+    deps = ["//src:core"],
+)
+
+# CPU-only: the comparison helper fails when it should and names the worst element.
+cc_test(
+    name = "test_utils_test",
+    srcs = ["test_utils_test.cc"],
+    deps = [
+        ":test_utils",
+        "@googletest//:gtest_main",
+    ],
+)
 
 cuda_test(
     name = "elementwise_test",
     srcs = ["elementwise_test.cu"],
     deps = [
-        "//src:core",
+        ":cuda_test_utils",
+        ":test_utils",
+        "//refs:elementwise",
         "//src/kernels",
         "@googletest//:gtest_main",
     ],
