@@ -13,6 +13,7 @@ __global__ void AddKernel(const float* a, const float* b, float* out, int n) {
 }  // namespace
 
 void Add(const float* a, const float* b, float* out, int n) {
+  if (n == 0) return;  // nothing to do, and a zero-block launch is a CUDA error
   constexpr int kBlock = 256;
   AddKernel<<<grid_for(n, kBlock), kBlock>>>(a, b, out, n);
   CUDA_CHECK(cudaGetLastError());

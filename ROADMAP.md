@@ -14,15 +14,15 @@ Phases 1–6 fit on a single T4 (free Colab, or about $0.60/hr on Modal). Phase 
 
 ---
 
-## Phase 0: Foundations *(mostly done)*
+## Phase 0: Foundations *(done)*
 
 - [x] Bazel + rules_cuda build, gtest, compile_commands
 - [x] `CUDA_CHECK`, the minimal `Tensor`, the elementwise Add kernel
 - [x] C references: matmul, RL math (`refs/rl.h`)
 - [x] GPU workflows: `scripts/modal_ci.py`, `notebooks/colab.ipynb`, `scripts/gpu_setup.sh`
-- [ ] Fix `grid_for(0)`, which launches zero blocks and aborts
-- [ ] Shared test helpers: compare a device buffer to a host reference with abs/rel tolerance, and report the worst element
-- [ ] First green run of `bazel test //tests/...` on a real GPU
+- [x] Fix `grid_for(0)`, which launches zero blocks and aborts (`Add` returns early on empty input)
+- [x] Shared test helpers: compare a device buffer to a host reference with abs/rel tolerance, and report the worst element (`tests/test_utils.h`, `tests/cuda_test_utils.cuh`)
+- [x] First green run of `bazel test //tests/...` on a real GPU (Colab T4)
 
 **Exit:** every existing test passes on a T4.
 
